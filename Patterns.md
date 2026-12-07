@@ -2244,195 +2244,440 @@ result = True ✓
 # 10. Graphs
 
 ### Mental Trigger
-> *"Is the data a network of connected nodes where I need to traverse connections or find paths?"*
-
-**Why this works:** DFS explores depth first — good for connectivity and components. BFS explores level by level — good for shortest paths. Both use a visited set to avoid revisiting.
+> *"Is the data a set of things connected to each other, and do I need to explore those connections?"*
 
 ---
 
-### Translation Table
+### Graph Basics
 
-| You hear this... | Pattern | Template |
-|---|---|---|
-| "connected components", "count islands" | DFS/BFS + visited | 1 |
-| "shortest path", "fewest steps" | BFS | 2 |
-| "can reach", "is path possible" | DFS/BFS | 1 or 2 |
-| "dependency order", "valid ordering" | Topological sort | 3 |
-| "spread", "infection", "multi-source" | Multi-source BFS | 2 variant |
-| "union", "merge groups", "same component" | Union-Find | 4 |
+- **Graph:** things (**nodes**) and the connections between them (**edges**). Cities and roads, people and friendships.
+- **Directed:** a one-way edge, like "finish Math 1 before Math 2". **Undirected:** two-way, like a friendship.
+- **Neighbors:** the nodes directly connected to a node.
+- **Group (connected component):** everything you can reach from one node by following edges.
+- **Visited set:** the nodes you've already seen. Without it, two connected nodes would send you back and forth forever.
 
----
+**Every graph problem has two steps:** put the data in a form your code can walk, then run one algorithm below.
 
-### Questions to Ask Before Coding
-
-**Q1 — Do I need shortest path, or just reachability/components?**
-- Shortest path → BFS → Template 2
-- Reachability or count components → DFS → Template 1
-
-**Q2 — Is there a dependency ordering (A must come before B)?**
-- Yes → Topological sort → Template 3
-
-**Q3 — Is the graph a grid or an adjacency list?**
-- Grid → DFS with bounds checking → Template 1 grid variant
-- Adjacency list → standard DFS/BFS with visited set
-
-**Q4 — Am I repeatedly merging groups and checking if two nodes are in the same group?**
-- Yes → Union-Find → Template 4 (faster than repeated DFS for dynamic connectivity)
-
----
-
-### Template 1 — DFS (Components / Reachability)
+**Build the graph:**
 
 ```python
-def dfs(node, visited):
-    visited.add(node)
-    for neighbor in graph[node]:
-        if neighbor not in visited:
-            dfs(neighbor, visited)
+# You're given pairs like [(0,1), (1,2)] → build a neighbors list
+graph = {}
+for node in range(node_count):
+    graph[node] = []                 # every node starts with no neighbors
+for first, second in edges:
+    graph[first].append(second)      # first connects to second
+    graph[second].append(first)      # and second connects to first (delete this line if one-way)
+```
 
+```python
+# You're given a grid → nothing to build. A cell's neighbors are the 4 cells around it
+directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]            # down, up, right, left
+
+for row_move, column_move in directions:
+    neighbor_row = row + row_move
+    neighbor_column = column + column_move
+    if 0 <= neighbor_row < row_count and 0 <= neighbor_column < column_count:   # stay inside the grid
+        ...
+```
+
+---
+
+### Which Template? Ask in order, stop at the first yes
+
+**Q1 — Must things happen in an order ("A before B")?**
+- Yes → Template 3 (Topological Sort)
+- Why: it lines nodes up so every item comes after what it depends on.
+
+**Q2 — Do I need the fewest steps or the shortest route?**
+- Every step costs the same → Template 2 (BFS)
+- Steps cost different amounts → Template 5 (Dijkstra)
+- Why: BFS spreads outward evenly, so it reaches nodes in order of distance. Dijkstra does the same when distances are unequal.
+
+**Q3 — Do connections arrive over time, and do I keep asking "are these two in the same group?"**
+- Yes → Template 4 (Union-Find)
+- Why: it answers each question almost instantly. For a fixed graph and a one-time answer, use DFS.
+
+**Q4 — None of the above (count groups, can I reach X, explore everything connected)?**
+- Yes → Template 1 (DFS)
+- Why: it visits every node in a group, and it's the simplest to write.
+
+---
+
+### Template 1: DFS (Depth-First Search)
+
+Pick a start node and follow one path as deep as it goes. At a dead end, back up and take the next path. It's like walking a maze: keep going down a corridor, and turn back only at a dead end.
+
+**Use it when the question is:**
+- "Can I get from A to B?"
+- "How many separate groups are there?"
+- "What is everything connected to this node?"
+
+**Don't use it for the shortest route.** DFS finds *a* path, not the shortest one. That is BFS (Template 2).
+
+**Why it works:** each call visits one node, then asks every unvisited neighbor to do the same. When the first call returns, its whole group has been visited. The visited set stops it from circling.
+
+```python
 visited = set()
-dfs(start, visited)
+
+def dfs(node):
+    visited.add(node)                        # mark it first, so we never come back here
+    for neighbor in <neighbors of node>:
+        if neighbor not in visited:
+            dfs(neighbor)                    # go deeper
+
+
+# Counting groups: start a new DFS whenever you find a node no earlier DFS reached
+group_count = 0
+for node in <all nodes>:
+    if node not in visited:                  # unreached → it must belong to a new group
+        dfs(node)                            # visit this entire group
+        group_count += 1
 ```
 
-**Grid variant — count islands:**
+**Example: Number of Islands.** `1` is land and `0` is water. An island is land cells joined up, down, left or right. Count the islands in this grid (answer: 2).
+
+```
+1 1 0
+1 0 0
+0 0 1
+```
+
 ```python
-def dfs(r, c):
-    if r < 0 or r >= rows or c < 0 or c >= cols:
-        return
-    if grid[r][c] != '1':
-        return
-    grid[r][c] = '0'               # mark visited
-    dfs(r+1,c); dfs(r-1,c); dfs(r,c+1); dfs(r,c-1)
+def num_islands(grid):
+    row_count, column_count = len(grid), len(grid[0])
+    visited = set()
+    directions = [(1, 0), (-1, 0), (0, 1), (0, -1)]       # down, up, right, left
 
-count = 0
-for r in range(rows):
-    for c in range(cols):
-        if grid[r][c] == '1':
-            dfs(r, c)
-            count += 1
-return count
+    def dfs(row, column):
+        visited.add((row, column))                         # mark this land cell
+        for row_move, column_move in directions:
+            neighbor_row = row + row_move
+            neighbor_column = column + column_move
+            is_inside = 0 <= neighbor_row < row_count and 0 <= neighbor_column < column_count
+            # explore the neighbor only if it is inside the grid, is land, and is new
+            if (is_inside and grid[neighbor_row][neighbor_column] == 1
+                    and (neighbor_row, neighbor_column) not in visited):
+                dfs(neighbor_row, neighbor_column)
+
+    island_count = 0
+    for row in range(row_count):
+        for column in range(column_count):
+            if grid[row][column] == 1 and (row, column) not in visited:   # unreached land → new island
+                dfs(row, column)                                          # visit the whole island
+                island_count += 1
+    return island_count
 ```
 
-**Example — count islands in `[[1,1,0],[1,0,0],[0,0,1]]`:**
-```
-Q1: count components → DFS → Template 1
-Q3: grid → use bounds checking
+**Complexity:** O(V + E) time, where V is nodes and E is edges. For a grid, that's O(rows × columns). O(V) space.
 
-(0,0)=1 → DFS marks (0,0),(0,1),(1,0) → count=1
-(2,2)=1 → DFS marks (2,2) → count=2 ✓
-```
-**Complexity:** O(V+E) time. O(V) space.
+**Caveat: recursion limit.**
+- Each `dfs` call stays open, waiting, while the call it made goes deeper. Python allows only about 1000 open calls at once.
+- A big grid with one long winding island, say 5000 connected land cells, makes 5000 nested calls and crashes with `RecursionError`.
+- Fix: use BFS (Template 2), which uses a queue instead of nested calls and has no such limit.
 
 ---
 
-### Template 2 — BFS (Shortest Path)
+### Template 2: BFS (Breadth-First Search)
+
+Start at a node and visit everything 1 step away, then everything 2 steps away, then 3, and so on. It spreads outward like a ripple in water.
+
+**Use it when the question is:**
+- "What is the fewest steps from A to B?"
+- "What is the nearest X?"
+- "How long until everything is reached if it spreads from several starting points at once?" (rotting, fire, infection)
+
+**Don't use it when steps cost different amounts.** A road that takes 1 minute and a road that takes 50 are not "one step" each. That needs Dijkstra (Template 5).
+
+**Why it works:** a queue is first-in, first-out. Nodes are handled in the order they were found, so every node 1 step away is handled before any node 2 steps away. The first time you reach the goal, you got there by the fewest steps. (DFS can't promise that, because it dives down one path first.)
+
+**Example: Shortest Path in a Maze.** `0` is open, `1` is a wall. Move up, down, left or right. Find the fewest steps from the top-left to the bottom-right (answer: 4).
+
+```
+0 0 0
+0 1 0
+0 0 0
+```
+
+**Why Template 2:** "fewest steps" with every move costing one step. Each cell is a node, and its neighbors are the open cells around it. The start is the top-left cell and the goal is the bottom-right cell.
 
 ```python
 from collections import deque
 
-queue = deque([start])
-visited = {start}
-distance = 0
+queue = deque([start])                       # several starting points? put them all in here
+visited = {start}                            # and all of them in here too
+steps = 0
 
 while queue:
-    for _ in range(len(queue)):     # process one full level
-        node = queue.popleft()
-        if node == target:
-            return distance
-        for neighbor in graph[node]:
+    level_size = len(queue)                  # how many nodes are exactly `steps` away right now
+    for _ in range(level_size):              # handle that whole level, and nothing beyond it
+        node = queue.popleft()               # take the oldest node in the queue
+        if <node is the goal>:
+            return steps
+        for neighbor in <neighbors of node>: # on a grid: the 4 cells around it (see Graph Basics)
             if neighbor not in visited:
-                visited.add(neighbor)
-                queue.append(neighbor)
-    distance += 1
+                visited.add(neighbor)        # mark it NOW, when it joins the queue
+                queue.append(neighbor)       # it will be handled in the next level
+    steps += 1                               # level finished → the next one is one step further
 
-return -1                           # not reachable
+return -1                                    # the queue ran dry, so the goal can't be reached
 ```
 
-**Example — fewest steps from A to C:**
-```
-Q1: shortest path → BFS → Template 2
+**Mark `visited` when a node joins the queue, not when it leaves.** If two nodes in the same level share a neighbor, marking late adds that neighbor twice. That wastes time and can break counts.
 
-queue=[A], distance=0
-pop A → add B,D → queue=[B,D], distance=1
-pop B → add C → queue=[D,C], distance=2
-pop C → target! → return 2 ✓
 ```
-**Complexity:** O(V+E) time. O(V) space.
+Cells in the queue at each level (row, column):
+
+steps 0:  (0,0)
+steps 1:  (1,0) (0,1)             ← the 2 cells next to the start
+steps 2:  (2,0) (0,2)             ← (1,1) is a wall, so it never joins the queue
+steps 3:  (2,1) (1,2)
+steps 4:  (2,2)                   ← the goal → return 4 ✓
+```
+
+**Complexity:** O(V + E) time. For a grid, O(rows × columns). O(V) space for the queue and the visited set.
 
 ---
 
-### Template 3 — Topological Sort
+### Template 3: Topological Sort
+
+Some things can't start until other things are finished: you put on socks before shoes, and you finish Math 1 before Math 2. A topological sort lines everything up in an order where **every item comes after the items it depends on**.
+
+**Key term: in-degree.** The number of arrows pointing *into* a node. In "socks → shoes", shoes has in-degree 1, because one thing must happen first. A node with in-degree 0 has nothing blocking it, so it can go first.
+
+**Use it when the question is:**
+- "In what order should I do these tasks?"
+- "Can I finish everything, given these prerequisites?"
+- "Is there a valid build or install order?"
+
+**Don't use it on undirected graphs.** It needs one-way arrows ("A before B"), or there is no order to find.
+
+**Why it works:**
+1. Find everything with in-degree 0. Nothing blocks it, so it is safe to do now.
+2. Do it, then cross it off. Every node that was waiting on it now has one less blocker.
+3. Anything whose blockers all reach 0 is ready. Repeat.
+
+**Why it can fail:** if A needs B and B needs A, neither ever reaches 0. They wait on each other forever. So if you finish with fewer nodes than you started with, there is a cycle and no valid order exists. This is also the standard way to detect a cycle in a directed graph.
+
+**Example: Course Schedule.** There are 4 courses (0 to 3). Each pair `[course, required]` means you must take `required` first. Given `[[1,0], [2,0], [3,1], [3,2]]`, return an order to take all courses, or `[]` if it's impossible (answer: `[0, 1, 2, 3]`).
+
+```
+0 → 1 → 3
+0 → 2 → 3
+```
+
+**Why Template 3:** "must take X first" means one-way arrows (`required → course`), and "return an order" means a valid line-up. Build the graph with Graph Basics (one-way, so keep only the first `append`).
 
 ```python
 from collections import deque
 
-in_degree = {node: 0 for node in graph}
+# graph[a] = the nodes that must come AFTER a. Every node must be a key, even if it has no arrows out.
+
+# Step 1: count how many arrows point into each node (its in-degree)
+in_degree = {}
+for node in graph:
+    in_degree[node] = 0                      # start every node at 0
 for node in graph:
     for neighbor in graph[node]:
-        in_degree[neighbor] += 1
+        in_degree[neighbor] += 1             # one more arrow pointing at neighbor
 
-queue = deque([n for n in in_degree if in_degree[n] == 0])
+# Step 2: start with the nodes that nothing is blocking
+queue = deque()
+for node in graph:
+    if in_degree[node] == 0:
+        queue.append(node)
+
+# Step 3: repeatedly do a ready node, then unblock the nodes waiting on it
 order = []
-
 while queue:
     node = queue.popleft()
-    order.append(node)
+    order.append(node)                       # nothing blocks it, so it goes next in the order
     for neighbor in graph[node]:
-        in_degree[neighbor] -= 1
+        in_degree[neighbor] -= 1             # node is done, so neighbor has one less blocker
         if in_degree[neighbor] == 0:
-            queue.append(neighbor)
+            queue.append(neighbor)           # all its blockers are done, so it is ready
 
-return order if len(order) == len(graph) else []  # empty = cycle
+# Step 4: did we place everything?
+if len(order) == len(graph):
+    return order                             # a valid order
+return []                                    # some nodes never became ready: a cycle, no valid order
 ```
 
-**Example — valid build order for A→C, B→C, C→D:**
 ```
-Q2: dependency ordering → Template 3
+in_degree: 0→0, 1→1, 2→1, 3→2        queue: [0]
 
-in_degree: A=0, B=0, C=2, D=1
-queue=[A,B]
-pop A → C in_degree→1
-pop B → C in_degree→0 → add C
-pop C → D in_degree→0 → add D
-pop D → order=[A,B,C,D] ✓
+take 0 → order [0]         1 drops to 0, 2 drops to 0 → both ready      queue: [1, 2]
+take 1 → order [0,1]       3 drops from 2 to 1 (still waiting on 2)     queue: [2]
+take 2 → order [0,1,2]     3 drops to 0 → ready                         queue: [3]
+take 3 → order [0,1,2,3]   all 4 courses placed ✓
+
+If it were [[1,0], [0,1]] (each needs the other): nobody starts at 0, the queue is empty, order is empty → return []
 ```
-**Complexity:** O(V+E) time. O(V) space.
+
+**Complexity:** O(V + E) time. O(V + E) space for the graph and in-degrees.
 
 ---
 
-### Template 4 — Union-Find (Disjoint Set)
+### Template 4: Union-Find
+
+Imagine a party where people keep discovering they're friends. Alice meets Bob, so they're one group. Bob meets Carol, so all three are one group. You keep being asked, "Are Alice and Carol in the same group?" Union-Find tracks groups like this and answers fast, even as groups keep merging.
+
+**Key terms:**
+- **Leader:** each group has one node as its leader. Two nodes are in the same group exactly when they share a leader.
+- **`find(x)`:** returns the leader of x's group.
+- **`union(a, b)`:** merges the groups of a and b.
+- **`parent` list:** `parent[x]` is the node x points to. A leader points to itself. Follow the pointers to reach the leader.
+
+```
+Everyone starts alone:   parent = [0, 1, 2, 3]       (each node is its own leader)
+After union(0, 1):       parent = [0, 0, 2, 3]       (1 now points to 0, so 0 leads {0, 1})
+```
+
+**Use it when the question is:**
+- "Are A and B connected?", asked again and again while new connections arrive.
+- "How many groups are there?" as connections are added.
+- "Does this new connection create a loop?" If both ends already share a leader, the new edge closes a loop.
+
+**Union-Find or DFS?** For a fixed graph and one answer, DFS is simpler. Use Union-Find when connections arrive over time and you keep asking.
+
+**Example: Friend Groups.** There are 5 people (0 to 4). The pairs `[0,1]`, `[1,2]`, `[3,4]` are friends, and friendship spreads (a friend of a friend is in your group). Count the friend groups (answer: 2).
+
+```
+0 — 1 — 2          3 — 4
+```
+
+**Why Template 4:** the pairs arrive as connections, and the question is about merging them into groups. Each pair is one `union`, and every merge that succeeds removes one group.
+
+**Two speed-ups, both in the code below:**
+- **Path compression:** while finding a leader, point every node you pass straight at it. Next time, one step.
+- **Union by size:** when merging, put the smaller group under the bigger group's leader. Chains stay short.
 
 ```python
-parent = list(range(n))             # each node starts as its own parent
-rank   = [0] * n                    # rank for union by rank optimisation
+parent = list(range(node_count))             # at the start, every node is its own leader
+size = [1] * node_count                      # size[leader] = how many nodes are in its group
 
-def find(x):
-    if parent[x] != x:
-        parent[x] = find(parent[x]) # path compression
-    return parent[x]
+def find(node):
+    if parent[node] != node:                 # not a leader yet → keep following pointers up
+        parent[node] = find(parent[node])    # path compression: point straight at the leader
+    return parent[node]
 
-def union(x, y):
-    px, py = find(x), find(y)
-    if px == py:
-        return False                 # already in same component
-    if rank[px] < rank[py]:
-        px, py = py, px
-    parent[py] = px                  # attach smaller tree under larger
-    if rank[px] == rank[py]:
-        rank[px] += 1
-    return True
+def union(first, second):
+    first_leader = find(first)
+    second_leader = find(second)
+
+    if first_leader == second_leader:
+        return False                         # already in the same group, nothing to merge
+
+    # Union by size: the smaller group joins under the bigger group's leader
+    if size[first_leader] >= size[second_leader]:
+        parent[second_leader] = first_leader
+        size[first_leader] += size[second_leader]
+    else:
+        parent[first_leader] = second_leader
+        size[second_leader] += size[first_leader]
+    return True                              # two groups became one
+
+
+# Counting groups: start with every node alone, subtract 1 each time two groups merge
+group_count = node_count
+for first, second in connections:
+    if union(first, second):
+        group_count -= 1
 ```
 
-**Example — count connected components among n=4 nodes, edges=[(0,1),(1,2)]:**
 ```
-Q4: repeatedly merging groups → Union-Find → Template 4
+Start:        parent [0,1,2,3,4]    groups 5
 
-parent=[0,1,2,3]
-union(0,1) → parent=[0,0,2,3], components=3
-union(1,2) → find(1)=0, parent=[0,0,0,3], components=2
-Node 3 isolated → 2 components ✓
+union(0,1):   leaders 0 and 1, same size → 1 joins under 0
+              parent [0,0,2,3,4]    groups 4
+union(1,2):   find(1) = 0, find(2) = 2 → 2 (smaller) joins under 0
+              parent [0,0,0,3,4]    groups 3
+union(3,4):   leaders 3 and 4 → 4 joins under 3
+              parent [0,0,0,3,3]    groups 2 ✓
 ```
-**Complexity:** O(α(n)) per operation where α is inverse Ackermann — effectively O(1).
+
+**Complexity:** nearly O(1) per `find` and `union` (formally O(α(n)), which is under 5 for any input size you'll meet). O(n) space.
+
+---
+
+### Template 5: Dijkstra's Algorithm
+
+BFS finds the fewest *steps*. But real routes have different costs: a highway takes 10 minutes, and a back road takes 30. The route with the fewest roads isn't always the fastest. Dijkstra finds the **cheapest** route when every edge has its own cost (time, distance, price).
+
+**Key terms:**
+- **Weighted graph:** each edge carries a cost. Here a graph entry looks like `graph[node] = [(neighbor, cost), ...]`.
+- **Best cost:** the cheapest total cost found so far from the start to a node.
+
+**Use it when the question is:**
+- "What is the cheapest/fastest route from A to B?"
+- "How long until a signal sent from A reaches everyone?" (different delays on each link)
+
+**Don't use it when:**
+- All costs are equal. BFS is simpler.
+- Any cost is negative. Dijkstra gives wrong answers there, and these problems are rare in interviews.
+
+**Why it works:**
+1. Always explore the **cheapest unexplored node next**. A min-heap hands you that node instantly (see the Heap section).
+2. When you pop a node, its cost is final. Every other route to it must pass through some node that costs at least as much, and costs never go down, so nothing can beat it.
+3. From that node, check each neighbor: is the route through this node cheaper than what we knew? If so, update it.
+
+**Example: Network Delay Time.** A signal starts at node 1. Each link takes some time: 1→2 takes 1, 1→3 takes 4, 2→3 takes 2, 3→4 takes 1. How long until all 4 nodes have the signal? (answer: 4)
+
+```
+        1 ──4──→ 3 ──1──→ 4
+        │        ↑
+        1        2
+        ↓        │
+        2 ───────┘
+```
+
+**Why Template 5:** every link has its own time, so "fewest links" is the wrong measure. The direct link 1→3 takes 4, but going 1→2→3 takes only 1 + 2 = 3. The answer is the largest of the cheapest times, because we wait for the last node.
+
+**Stale entries:** a heap can't edit an item. So when we find a cheaper route to a node, we push a *new* entry and leave the old one in the heap. When the old one pops later, its cost is higher than the best known, so we skip it.
+
+```python
+import heapq
+
+# graph[node] = list of (neighbor, cost). Every node must be a key, even with no edges out.
+
+best_cost = {start: 0}                       # cheapest known cost from start to each node
+heap = [(0, start)]                          # entries are (cost so far, node); the cheapest pops first
+
+while heap:
+    cost, node = heapq.heappop(heap)         # the cheapest node we haven't explored yet
+
+    if cost > best_cost[node]:
+        continue                             # stale entry: we already found a cheaper way here
+
+    for neighbor, edge_cost in graph[node]:
+        new_cost = cost + edge_cost          # cost of the route start → node → neighbor
+
+        if neighbor not in best_cost or new_cost < best_cost[neighbor]:
+            best_cost[neighbor] = new_cost   # found a cheaper way to neighbor
+            heapq.heappush(heap, (new_cost, neighbor))
+
+# best_cost now holds the cheapest cost to every node reachable from start.
+# For one goal, look up best_cost[goal]. A node missing from best_cost can't be reached.
+```
+
+```
+heap: [(0,1)]                best_cost: {1: 0}
+
+pop (0,1):   neighbor 2 → 0+1 = 1, new  → best_cost[2] = 1
+             neighbor 3 → 0+4 = 4, new  → best_cost[3] = 4          heap: (1,2) (4,3)
+pop (1,2):   neighbor 3 → 1+2 = 3 < 4   → best_cost[3] = 3          heap: (3,3) (4,3)
+pop (3,3):   neighbor 4 → 3+1 = 4, new  → best_cost[4] = 4          heap: (4,3) (4,4)
+pop (4,3):   4 > best_cost[3] = 3       → stale, skip
+pop (4,4):   no links out               → done
+
+best_cost = {1: 0, 2: 1, 3: 3, 4: 4}   → largest = 4 ✓
+```
+
+**Complexity:** O((V + E) log V) time. O(V + E) space.
+
+---
+
+> **Note for the later cleanup:** this section has no Translation Table on purpose. Problems mix keywords, so the Questions pick the template instead. When sections 1–9 are updated, remove their Translation Tables too, if possible.
 
 ---
 ---
