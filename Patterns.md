@@ -130,26 +130,7 @@ return <answer when nothing matched>   # e.g. False
 ```
 
 **Example: Contains Duplicate.** Return `True` if any value appears twice. `[1, 2, 3, 1]` → `True`.
-
-```python
-def contains_duplicate(arr):
-
-    # ===== SETUP =====
-    seen = set()                       # numbers we have already passed
-
-    for number in arr:
-
-        # ===== CHECK =====
-        # A repeat means a duplicate
-        if number in seen:
-            return True
-
-        # ===== STORE =====
-        seen.add(number)
-
-    # ===== DEFAULT =====
-    return False
-```
+- Fill-in: `<act on it>` = `return True`, `<answer when nothing matched>` = `False`.
 
 ```
 [1, 2, 3, 1]
@@ -159,7 +140,7 @@ def contains_duplicate(arr):
 1 → IN seen → return True ✓
 ```
 
-**Also used to look up neighbors: Longest Consecutive Sequence.** Put all numbers in a set, then start counting only from a number whose `number - 1` is not in the set.
+**Also used to check neighbors: Longest Consecutive Sequence.** Put all numbers in a set, then start counting only from a number whose `number - 1` is not in the set.
 
 **Complexity:** O(n) time. O(n) space.
 
@@ -173,11 +154,11 @@ seen = {}                              # key → value. Decide both BEFORE codin
 
 for index, item in enumerate(arr):
 
-    # ===== LOOKUP (the part that changes per problem) =====
-    # What would an earlier item have to look like to help this one?
-    lookup_key = <key to look for>
-    if lookup_key in seen:
-        <use seen[lookup_key]>         # e.g. return an answer
+    # ===== CHECK (the part that changes per problem) =====
+    # Is there an earlier item that helps this one? Build the key it would be stored under.
+    needed_key = <key I need to find>
+    if needed_key in seen:
+        <use seen[needed_key]>         # e.g. return an answer
 
     # ===== STORE (the part that changes per problem) =====
     # Remember this item for the items that come later
@@ -185,33 +166,18 @@ for index, item in enumerate(arr):
 ```
 
 **Example: Two Sum.** Return the positions of the two numbers that add up to `target`. `[2, 7, 11, 15]`, `target = 9` → `[0, 1]`.
-
-```python
-def two_sum(arr, target):
-
-    # ===== SETUP =====
-    seen = {}                          # number → the position where we saw it
-
-    for index, number in enumerate(arr):
-
-        # ===== LOOKUP =====
-        # The partner that completes the pair. Did we pass it already?
-        partner = target - number
-        if partner in seen:
-            return [seen[partner], index]
-
-        # ===== STORE =====
-        seen[number] = index
-```
+- Fill-in: `needed_key` = `target - item` (the partner that completes the pair).
+- `<use seen[needed_key]>` = `return [seen[needed_key], index]`.
+- Store: `seen[item] = index`.
 
 ```
 [2, 7, 11, 15], target = 9
-2 → partner 7  → not in seen → store {2: 0}
-7 → partner 2  → IN seen at 0 → return [0, 1] ✓
+2 → needed 7 → not in seen → store {2: 0}
+7 → needed 2 → IN seen at 0 → return [0, 1] ✓
 ```
 
 **Same skeleton, different key and value:**
-- **Count items** (anagram check): key = item, value = count. No LOOKUP step, just `seen[item] = seen.get(item, 0) + 1`.
+- **Count items** (anagram check): key = item, value = count. No CHECK step, just `seen[item] = seen.get(item, 0) + 1`.
 - **Group items** (Group Anagrams): key = the item's sorted letters, value = list of items with that key.
 
 **Complexity:** O(n) time. O(n) space.
@@ -234,7 +200,7 @@ for item in arr:
     # Running total including this item
     running_total += item
 
-    # ===== LOOKUP (the part that changes per problem) =====
+    # ===== CHECK (the part that changes per problem) =====
     # Which earlier total would leave a stretch that sums to the target?
     needed_total = running_total - target
     count += seen_totals.get(needed_total, 0)
@@ -261,7 +227,7 @@ def subarray_sum(arr, k):
         # ===== UPDATE =====
         running_total += number
 
-        # ===== LOOKUP =====
+        # ===== CHECK =====
         # An earlier total of (running_total - k) means the stretch after it sums to k
         needed_total = running_total - k
         count += seen_totals.get(needed_total, 0)
