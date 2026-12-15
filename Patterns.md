@@ -86,176 +86,204 @@
 ### Mental Trigger
 > *"What am I repeatedly looking up? Store it so each lookup is O(1) instead of O(n)."*
 
-**Why this works:** scanning an array for something is O(n). Looking it up in a hash map or set is O(1). Every A&H problem trades O(n) space to eliminate a repeated scan.
+**Why this works:** scanning an array for something is O(n). Looking it up in a set or a dict is O(1). Almost every problem here trades O(n) space to remove a repeated scan.
 
 ---
 
-### Translation Table
+### Which Template? Ask all three
 
-| You hear this... | Key | Value | Structure | Template |
-|---|---|---|---|---|
-| "duplicate", "seen before" | element | — | set | 1 |
-| "two things sum to target" | element | index | dict | 2 |
-| "count", "frequency" | element | count | dict | 3 |
-| "group by property", "anagram" | signature | list | dict of lists | 3 |
-| "subarray sum", "range sum" | index | running total | array | 4 |
-| "top K frequent" | element | count | dict + bucket | 5 |
+**Q1: Do I only need to know "have I seen this before?"**
+- Yes → Template 1 (Set)
+- Why: there is nothing to store with the item, only whether it exists.
 
----
+**Q2: Do I need to remember something about each item?** (its position, how many times it appeared, a group it belongs to)
+- Yes → Template 2 (Dict)
+- Why: a dict answers "what did I store for this key?" instantly.
 
-### Questions to Ask Before Coding
+**Q3: Do I need the sum of a stretch of the array?** (a subarray, a range)
+- Yes → Template 3 (Prefix Sums)
+- Why: a running total turns any stretch sum into one subtraction.
 
-**Q1 — Do I need existence only, or do I need to store something with each element?**
-- Existence only → `set` → Template 1
-- Need index → `dict` → Template 2
-- Need count or group → `dict` → Template 3
-
-**Q2 — What is the key? What is the value?**
-- This fills your `seen[key] = value` directly
-- element → index → Template 2
-- element → count → Template 3
-- sorted signature → list of words → Template 3
-- index → running total → Template 4
-
-**Q3 — One pass or two?**
-- Check and store simultaneously → one pass → Template 2
-- Build full map first, then query → two pass → Templates 3, 4, 5
+**More than one yes? Pick the highest number.** Each template is the one before it plus one more idea: a set, then a dict, then a dict of running totals.
 
 ---
 
-### Template 1 — Hash Set
+### Template 1: Set
 
 ```python
-seen = set()
+# ===== SETUP =====
+seen = set()                           # items we have already passed
 
-for x in arr:
-    if x in seen:      # element already exists — act on it
-        ...
-    seen.add(x)        # first time — store for future lookups
+for item in arr:
 
-return ...
+    # ===== CHECK (the part that changes per problem) =====
+    # Did we pass this item before?
+    if item in seen:
+        <act on it>                    # e.g. return True
+
+    # ===== STORE =====
+    # Remember it for the items that come later
+    seen.add(item)
+
+# ===== DEFAULT =====
+return <answer when nothing matched>   # e.g. False
 ```
 
-**Example — does any value appear more than once?**
-```
-Q1: existence only → set
-Q2: key = element, no value needed
-Q3: one pass — check and store simultaneously
+**Example: Contains Duplicate.** Return `True` if any value appears twice. `[1, 2, 3, 1]` → `True`.
 
-[1,2,3,1]:
-1 → not seen → store
-2 → not seen → store
-3 → not seen → store
+```python
+def contains_duplicate(arr):
+
+    # ===== SETUP =====
+    seen = set()                       # numbers we have already passed
+
+    for number in arr:
+
+        # ===== CHECK =====
+        # A repeat means a duplicate
+        if number in seen:
+            return True
+
+        # ===== STORE =====
+        seen.add(number)
+
+    # ===== DEFAULT =====
+    return False
+```
+
+```
+[1, 2, 3, 1]
+1 → not in seen → store
+2 → not in seen → store
+3 → not in seen → store
 1 → IN seen → return True ✓
 ```
+
+**Also used to look up neighbors: Longest Consecutive Sequence.** Put all numbers in a set, then start counting only from a number whose `number - 1` is not in the set.
+
 **Complexity:** O(n) time. O(n) space.
 
 ---
 
-### Template 2 — Complement Map
+### Template 2: Dict
 
 ```python
-seen = {}                      # key: element, value: index
+# ===== SETUP =====
+seen = {}                              # key → value. Decide both BEFORE coding.
 
-for i, x in enumerate(arr):
-    complement = target - x    # what I need to complete the pair
-    if complement in seen:
-        return [seen[complement], i]
-    seen[x] = i                # store for future lookups
+for index, item in enumerate(arr):
+
+    # ===== LOOKUP (the part that changes per problem) =====
+    # What would an earlier item have to look like to help this one?
+    lookup_key = <key to look for>
+    if lookup_key in seen:
+        <use seen[lookup_key]>         # e.g. return an answer
+
+    # ===== STORE (the part that changes per problem) =====
+    # Remember this item for the items that come later
+    seen[<key of item>] = <value to remember>
 ```
 
-**Example — which two indices sum to target=9?**
-```
-Q1: need index alongside element → dict
-Q2: key = element, value = index
-Q3: one pass — check complement, then store
+**Example: Two Sum.** Return the positions of the two numbers that add up to `target`. `[2, 7, 11, 15]`, `target = 9` → `[0, 1]`.
 
-[2,7,11,15], target=9:
-x=2 → need 7 → not seen → store {2:0}
-x=7 → need 2 → IN seen → return [0,1] ✓
+```python
+def two_sum(arr, target):
+
+    # ===== SETUP =====
+    seen = {}                          # number → the position where we saw it
+
+    for index, number in enumerate(arr):
+
+        # ===== LOOKUP =====
+        # The partner that completes the pair. Did we pass it already?
+        partner = target - number
+        if partner in seen:
+            return [seen[partner], index]
+
+        # ===== STORE =====
+        seen[number] = index
 ```
+
+```
+[2, 7, 11, 15], target = 9
+2 → partner 7  → not in seen → store {2: 0}
+7 → partner 2  → IN seen at 0 → return [0, 1] ✓
+```
+
+**Same skeleton, different key and value:**
+- **Count items** (anagram check): key = item, value = count. No LOOKUP step, just `seen[item] = seen.get(item, 0) + 1`.
+- **Group items** (Group Anagrams): key = the item's sorted letters, value = list of items with that key.
+
 **Complexity:** O(n) time. O(n) space.
 
 ---
 
-### Template 3 — Frequency Map
+### Template 3: Prefix Sums
+
+**Key term: prefix sum.** The running total of the array up to the current item. The sum of any stretch is one running total minus an earlier one.
 
 ```python
-freq = {}
+# ===== SETUP =====
+running_total = 0
+seen_totals = {0: 1}                   # a total of 0 happened once: before the first item
+count = 0
 
-for x in arr:
-    freq[x] = freq.get(x, 0) + 1  # get current count (default 0), increment
+for item in arr:
+
+    # ===== UPDATE =====
+    # Running total including this item
+    running_total += item
+
+    # ===== LOOKUP (the part that changes per problem) =====
+    # Which earlier total would leave a stretch that sums to the target?
+    needed_total = running_total - target
+    count += seen_totals.get(needed_total, 0)
+
+    # ===== STORE =====
+    # Remember this total for the items that come later
+    seen_totals[running_total] = seen_totals.get(running_total, 0) + 1
+
+return count
 ```
 
-**Example — are these two strings anagrams?**
-```
-Q1: need counts → dict
-Q2: key = character, value = count
-Q3: two pass — build freq for each, then compare
-
-"anagram" → {'a':3,'n':1,'g':1,'r':1,'m':1}
-"nagaram" → {'n':1,'a':3,'g':1,'r':1,'m':1}
-equal → True ✓
-```
-**Complexity:** O(n) time. O(k) space where k = unique elements.
-
----
-
-### Template 4 — Prefix Sums
+**Example: Subarray Sum Equals K.** Count the stretches of the array that add up to `k`. `[1, 2, 3]`, `k = 3` → `2` (`[1, 2]` and `[3]`).
 
 ```python
-prefix = [0] * (len(arr) + 1)          # prefix[0]=0 is the base case
+def subarray_sum(arr, k):
 
-for i in range(len(arr)):
-    prefix[i+1] = prefix[i] + arr[i]   # running total up to index i
+    # ===== SETUP =====
+    running_total = 0
+    seen_totals = {0: 1}               # total → how many times it happened
+    count = 0
 
-# query: sum from index i to j
-range_sum = prefix[j+1] - prefix[i]    # subtract what came before i
+    for number in arr:
+
+        # ===== UPDATE =====
+        running_total += number
+
+        # ===== LOOKUP =====
+        # An earlier total of (running_total - k) means the stretch after it sums to k
+        needed_total = running_total - k
+        count += seen_totals.get(needed_total, 0)
+
+        # ===== STORE =====
+        seen_totals[running_total] = seen_totals.get(running_total, 0) + 1
+
+    return count
 ```
 
-**Example — sum of elements from index 1 to 2:**
 ```
-Q1: need cumulative totals → array
-Q2: key = index, value = running sum
-Q3: two pass — build prefix array, then answer queries
-
-[1,2,3,4]:
-prefix = [0,1,3,6,10]
-sum(1,2) = prefix[3] - prefix[1] = 6-1 = 5 ✓
-```
-**Complexity:** O(n) build. O(1) per query. O(n) space.
-
----
-
-### Template 5 — Bucket Sort (Top K Frequent)
-
-```python
-freq = {}
-for n in nums:
-    freq[n] = freq.get(n, 0) + 1           # build frequency map
-
-bucket = [[] for _ in range(len(nums) + 1)]  # index = frequency
-for num, count in freq.items():
-    bucket[count].append(num)               # place at frequency index
-
-result = []
-for i in range(len(bucket) - 1, 0, -1):    # right to left = most frequent first
-    result.extend(bucket[i])
-    if len(result) >= k:
-        return result[:k]
+[1, 2, 3], k = 3                 seen_totals starts {0: 1}
+1 → total 1, needed -2 → none    store {0:1, 1:1}
+2 → total 3, needed 0  → 1 ✓     count 1 ([1,2])      store {0:1, 1:1, 3:1}
+3 → total 6, needed 3  → 1 ✓     count 2 ([3])        store {0:1, 1:1, 3:1, 6:1}
+→ 2
 ```
 
-**Example — top 2 most frequent elements:**
-```
-Q1: need counts, then rank → dict + bucket
-Q2: key = element, value = count
-Q3: two pass — build freq map, then place into buckets
+**Same idea with products: Product of Array Except Self.** The answer at each position is (product of everything to its left) × (product of everything to its right).
 
-[1,1,1,2,2,3], k=2:
-freq={1:3, 2:2, 3:1}
-bucket[3]=[1], bucket[2]=[2], bucket[1]=[3]
-scan right → result=[1,2] → len=2=k → return [1,2] ✓
-```
+**Only range-sum queries on a fixed array?** Store every running total in a list called `prefix` (start it with a 0). Then the sum of positions `i` to `j` is `prefix[j + 1] - prefix[i]`.
+
 **Complexity:** O(n) time. O(n) space.
 
 ---
