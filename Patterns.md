@@ -258,124 +258,101 @@ def subarray_sum(arr, k):
 # 2. Two Pointers
 
 ### Mental Trigger
-> *"Can I eliminate candidates by maintaining two positions that move toward each other or at different speeds?"*
+> *"Can I eliminate candidates by keeping two positions that move toward each other, or one that reads and one that writes?"*
 
-**Why this works:** instead of checking every pair with a nested loop O(n²), two pointers move inward and eliminate entire ranges of candidates in one pass O(n). Requires sorted input or a naturally ordered structure.
-
----
-
-### Translation Table
-
-| You hear this... | Precondition | Pointer movement | Template |
-|---|---|---|---|
-| "two numbers sum to target" | sorted | toward each other | 1 |
-| "palindrome", "same forwards/backwards" | any | toward each other from ends | 1 |
-| "maximize area", "container with water" | any | move shorter side inward | 1 |
-| "in-place removal", "no extra memory" | any | same direction, read/write | 2 |
-| "three numbers sum to target" | sort first | fix one, two pointers inside | 3 |
+**Why this works:** instead of checking every pair with a nested loop O(n²), two pointers rule out many candidates at once, in one pass O(n).
 
 ---
 
-### Questions to Ask Before Coding
+### Which Template? Ask in order, stop at the first yes
 
-**Q1 — Is the input sorted, or can I sort it without breaking the problem?**
-- Yes → two pointers inward → Template 1 or Template 3
-- No, and order matters → same direction slow/fast → Template 2
+**Q1: Do I compare two items from opposite ends?** (a pair that sums to a target, a palindrome, the widest container)
+- Yes → Template 1 (Inward)
+- Why: when the array is sorted, one comparison tells you which end to move, so you never check every pair. If it isn't sorted, can I sort it without breaking the question?
 
-**Q2 — Do the pointers move toward each other, or in the same direction?**
-- Toward each other → Template 1
-- Same direction (one reads, one writes) → Template 2
-
-**Q3 — What is the move condition?**
-- This fills your `if/elif/else` inside the loop
-- Sum too small → move left up
-- Sum too big → move right down
-- Element invalid → skip read, don't advance write
+**Q2: Do I rewrite the array in place, keeping some items and skipping others?** (remove an item, move zeros, remove duplicates)
+- Yes → Template 2 (Slow/Fast)
+- Why: one pointer reads every item, and the other marks where the next kept item goes.
 
 ---
 
-### Template 1 — Two Pointers Inward
+### Template 1: Inward
+
+**Problem: Two Sum on a sorted array.** Find the positions of two numbers that add up to `target`. `[1, 3, 6, 8, 11]`, `target = 9` → `[0, 3]`.
 
 ```python
-left, right = 0, len(arr) - 1
+def two_sum_sorted(arr, target):
 
-while left < right:
-    # compute something using arr[left] and arr[right]
-
-    if <found condition>:
-        return ...
-    elif <need larger value>:
-        left += 1              # move left up to increase
-    else:
-        right -= 1             # move right down to decrease
-```
-
-**Example — which two indices sum to target=9?**
-```
-Q1: sorted input → valid
-Q2: toward each other — comparing from both ends
-Q3: sum < target → left up | sum > target → right down
-
-[1,3,6,8,11], target=9:
-left=1, right=11 → sum=12 > 9 → right--
-left=1, right=8  → sum=9 == 9 → return [0,3] ✓
-```
-**Complexity:** O(n) time. O(1) space.
-
----
-
-### Template 2 — Slow/Fast (In-place Write)
-
-```python
-write = 0                          # write pointer — next valid position
-
-for read in range(len(arr)):
-    if <element should be kept>:   # read pointer scans everything
-        arr[write] = arr[read]
-        write += 1                 # only advance write when keeping
-
-return write                       # new length
-```
-
-**Example — remove all 2s in-place:**
-```
-Q1: order matters, no sort → same direction
-Q2: same direction — read scans, write places
-Q3: arr[read] != val → keep it
-
-[1,2,2,3], val=2:
-read=0(1): keep → arr[0]=1, write=1
-read=1(2): skip
-read=2(2): skip
-read=3(3): keep → arr[1]=3, write=2
-result: [1,3,...], length=2 ✓
-```
-**Complexity:** O(n) time. O(1) space.
-
----
-
-### Template 3 — Three Sum
-
-```python
-arr.sort()                     # sort first — enables two pointers
-result = []
-
-for i in range(len(arr) - 2):
-    # skip duplicate values for the fixed element
-    is_duplicate = i > 0 and arr[i] == arr[i - 1]
-    if is_duplicate:
-        continue
-
-    left = i + 1               # left pointer starts just after fixed element
-    right = len(arr) - 1       # right pointer starts at end
+    # ===== SETUP =====
+    # One pointer at each end of the sorted array
+    left, right = 0, len(arr) - 1
 
     while left < right:
-        total = arr[i] + arr[left] + arr[right]
 
+        # ===== COMPARE (the part that changes per problem) =====
+        # Combine the two ends. Here we add them
+        current_sum = arr[left] + arr[right]
+
+        # ===== FOUND =====
+        # This pair is what we want
+        if current_sum == target:
+            return [left, right]
+
+        # ===== MOVE (the part that changes per problem) =====
+        # Sum too small? The left end is the smallest value, so move it up to get a bigger sum
+        elif current_sum < target:
+            left += 1
+        # Sum too big? The right end is the biggest value, so move it down to get a smaller sum
+        else:
+            right -= 1
+
+    # ===== NOT FOUND =====
+    # The pointers met without finding a pair
+    return []
+```
+
+```
+[1, 3, 6, 8, 11], target = 9
+left=1, right=11 → 12 > 9 → right moves down
+left=1, right=8  → 9 == 9 → return [0, 3] ✓
+```
+
+**Same pattern, different COMPARE and MOVE:**
+- **Palindrome:** if `arr[left] != arr[right]`, return `False`. Otherwise move both ends inward.
+- **Container With Most Water:** area = shorter height × distance. Keep the biggest area, then move the end with the shorter height inward.
+
+**Complexity:** O(n) time. O(1) space.
+
+---
+
+### Template 1 variant: Three Sum
+
+Three numbers add up to zero. Sort, fix one number, then run Template 1 on the rest. The extra work is skipping repeated values so the same triplet isn't listed twice.
+
+```python
+# ===== SETUP =====
+arr.sort()                             # sorting is what makes two pointers work
+result = []
+
+for fixed in range(len(arr) - 2):
+
+    # ===== SKIP REPEATS (fixed number) =====
+    # Same value as the one before it? Its triplets are already found
+    if fixed > 0 and arr[fixed] == arr[fixed - 1]:
+        continue
+
+    # ===== TEMPLATE 1 on everything after the fixed number =====
+    left = fixed + 1
+    right = len(arr) - 1
+
+    while left < right:
+        total = arr[fixed] + arr[left] + arr[right]
+
+        # ===== FOUND =====
         if total == 0:
-            result.append([arr[i], arr[left], arr[right]])
+            result.append([arr[fixed], arr[left], arr[right]])
 
-            # skip duplicates on both sides before moving inward
+            # ===== SKIP REPEATS (both ends) =====
             while left < right and arr[left] == arr[left + 1]:
                 left += 1
             while left < right and arr[right] == arr[right - 1]:
@@ -384,28 +361,71 @@ for i in range(len(arr) - 2):
             left += 1
             right -= 1
 
+        # ===== MOVE =====
         elif total < 0:
-            left += 1          # sum too small — increase left
+            left += 1                  # sum too small: move the left end up
         else:
-            right -= 1         # sum too big — decrease right
+            right -= 1                 # sum too big: move the right end down
 
 return result
 ```
 
-**Example — find all triplets summing to zero:**
 ```
-Q1: sort first → valid
-Q2: fix one element, two pointers for the rest
-Q3: total < 0 → left up | total > 0 → right down
+[-1, 0, 1, 2, -1, -4] → sorted: [-4, -1, -1, 0, 1, 2]
+fixed -4: left=-1, right=2 → -3 < 0 → left moves up (nothing found for -4)
+fixed -1: left=-1, right=2 → 0 → found [-1,-1,2]
+          left=0,  right=1 → 0 → found [-1,0,1]
+fixed -1 again → same as before → skip
+fixed  0: left=1,  right=2 → 3 > 0 → right moves down → done
+→ [[-1,-1,2], [-1,0,1]] ✓
+```
 
-[-1,0,1,2,-1,-4] → sorted: [-4,-1,-1,0,1,2]
-fix -4: left=-1, right=2 → sum=-3 < 0 → left++
-fix -1: left=-1, right=2 → sum=0 → found [-1,-1,2]
-        left=0,  right=1 → sum=0 → found [-1,0,1]
-fix  0: left=1,  right=2 → sum=3 > 0 → right--
-done → [[-1,-1,2],[-1,0,1]] ✓
+**Complexity:** O(n²) time. O(1) space, not counting the output.
+
+---
+
+### Template 2: Slow/Fast (Write in place)
+
+**Example: Remove Element.** Remove every `2` from the array in place and return the new length. `[1, 2, 2, 3]`, `val = 2` → `2`, array starts `[1, 3, ...]`.
+
+```python
+def remove_element(arr, val):
+
+    # ===== SETUP =====
+    # write marks where the next kept item goes
+    write = 0
+
+    # read looks at every item, one by one
+    for read in range(len(arr)):
+
+        # ===== KEEP CHECK (the part that changes per problem) =====
+        # Keep this item if it is not the value we are removing
+        if arr[read] != val:
+
+            # ===== WRITE =====
+            # Copy the item to its new spot, then move write forward
+            arr[write] = arr[read]
+            write += 1
+
+    # ===== RESULT =====
+    # write is how many items we kept, which is the new length
+    return write
 ```
-**Complexity:** O(n²) time. O(1) space excluding output.
+
+```
+[1, 2, 2, 3], val = 2
+read=0 (1): keep → arr[0] = 1, write=1
+read=1 (2): skip
+read=2 (2): skip
+read=3 (3): keep → arr[1] = 3, write=2
+→ return 2, array starts [1, 3] ✓
+```
+
+**Same pattern, different KEEP CHECK:**
+- **Move Zeroes:** keep the non-zeros, then fill the rest of the array with `0`.
+- **Remove Duplicates (sorted):** keep an item when it differs from the last kept item, `arr[write - 1]`.
+
+**Complexity:** O(n) time. O(1) space.
 
 ---
 ---
